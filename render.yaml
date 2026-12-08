@@ -3,6 +3,8 @@ services:
     name: task-management-api
     runtime: docker
     plan: free
+    region: singapore
+    autoDeployTrigger: checksPass
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
