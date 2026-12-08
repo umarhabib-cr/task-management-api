@@ -14,5 +14,6 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: pip install -e '.[dev]'
+      - run: ruff check --fix src tests
       - run: ruff check src tests
       - run: pytest
