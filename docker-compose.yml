@@ -4,6 +4,8 @@ services:
     ports:
       - "8000:8000"
     env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://task_manager:task_manager_local@db:5432/task_management
     depends_on:
       db:
         condition: service_healthy
