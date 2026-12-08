@@ -12,7 +12,7 @@ def create_application() -> FastAPI:
     app = FastAPI(title=settings.app_name, version="1.0.0", description="Task management REST API", docs_url="/docs", redoc_url="/redoc")
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
     app.include_router(api_router, prefix=settings.api_v1_prefix)
     @app.get("/health", tags=["health"])
     def health():
