@@ -29,7 +29,7 @@ def get_project_access(db: Session, project_id: uuid.UUID, user: User) -> Projec
             ProjectMembership.user_id == user.id,
         )
     )
-    if user.role != user.role.admin and membership is None:
+    if user.role.value != "admin" and membership is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Project not found")
     return membership
 
