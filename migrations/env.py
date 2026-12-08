@@ -3,7 +3,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 from task_manager.core.config import settings
 from task_manager.db.base import Base
-from task_manager import models
+import task_manager.models  # noqa: F401
 
 config = context.config
 config.set_main_option('sqlalchemy.url', settings.database_url.replace('%', '%%'))
