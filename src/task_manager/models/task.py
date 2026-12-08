@@ -29,7 +29,7 @@ class Task(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE", name="fk_tasks_project_id_projects"), nullable=False)
     title: Mapped[str] = mapped_column(String(), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[TaskStatus] = mapped_column(
@@ -43,10 +43,10 @@ class Task(Base):
         server_default="medium",
     )
     assigned_to: Mapped[uuid.UUID | None] = mapped_column(
-        "assigned_to_id", ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+        "assigned_to_id", ForeignKey("users.id", ondelete="SET NULL", name="fk_tasks_assigned_to_id_users"), nullable=True
     )
     created_by: Mapped[uuid.UUID] = mapped_column(
-        "created_by_id", ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+        "created_by_id", ForeignKey("users.id", ondelete="RESTRICT", name="fk_tasks_created_by_id_users"), nullable=False
     )
     due_date: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[object] = mapped_column(DateTime(timezone=True), server_default=func.now())
