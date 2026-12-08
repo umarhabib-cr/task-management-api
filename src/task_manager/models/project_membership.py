@@ -1,18 +1,33 @@
-import enum, uuid
-from sqlalchemy import Enum, ForeignKey, UniqueConstraint
+import enum
+import uuid
+
+from sqlalchemy import DateTime, Enum, ForeignKey, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from task_manager.db.base import Base
+
 
 class MembershipRole(str, enum.Enum):
     owner = "owner"
     member = "member"
 
+
 class ProjectMembership(Base):
     __tablename__ = "project_memberships"
-    __table_args__ = (UniqueConstraint("project_id", "user_id", name="uq_project_membership"),)
+    __table_args__ = (
+        UniqueConstraint("project_id", "user_id", name="uq_project_memberships_project_user"),
+    )
+
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    role: Mapped[MembershipRole] = mapped_column(Enum(MembershipRole, name="membership_role"), default=MembershipRole.member)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    role: Mapped[MembershipRole] = mapped_column(
+        "membership_role",
+        Enum(MembershipRole, name="membership_role", values_callable=lambda cls: [item.value for item in cls]),
+        default=MembershipRole.member,
+        server_default="member",
+    )
+    joined_at: Mapped[object] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
     project = relationship("Project", back_populates="memberships")
     user = relationship("User", back_populates="memberships")
