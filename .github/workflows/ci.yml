@@ -17,3 +17,4 @@ jobs:
       - run: ruff check --fix src tests
       - run: ruff check src tests
       - run: pytest
+      - run: docker build -t task-management-api .
