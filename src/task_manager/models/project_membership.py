@@ -20,8 +20,8 @@ class ProjectMembership(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE", name="fk_project_memberships_project_id_projects"), nullable=False)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE", name="fk_project_memberships_user_id_users"), nullable=False)
     role: Mapped[MembershipRole] = mapped_column(
         "membership_role",
         Enum(MembershipRole, name="membership_role", values_callable=lambda cls: [item.value for item in cls]),
