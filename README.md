@@ -35,7 +35,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-The Compose file starts a local PostgreSQL database. The API container runs `alembic upgrade head` before starting Uvicorn.
+The Compose file starts a local PostgreSQL database. Apply the schema once with `docker compose run --rm api alembic upgrade head`, then start the API with `docker compose up --build`.
 
 ### Option B: Local Python
 
@@ -126,7 +126,7 @@ Task listing supports `status`, `priority`, `assigned_to`, `skip`, and `limit` q
 
 ## Database and migrations
 
-The initial Alembic revision is `0001_initial`. The existing Neon project was provisioned with the same five-table schema and marked at this baseline revision. Future schema changes should be made in new Alembic revisions and deployed with `alembic upgrade head`.
+The initial Alembic revision is `0001_initial`. The existing Neon project was provisioned with the same five-table schema and marked at this baseline revision. Future schema changes should be made in new Alembic revisions and applied with `alembic upgrade head` from a trusted migration environment. The Render runtime role is deliberately restricted to DML and cannot alter the schema.
 
 ## Deploy to Render
 
@@ -136,7 +136,7 @@ A Render Blueprint is included in `render.yaml`.
 2. Set `DATABASE_URL` to the Neon connection string using the SQLAlchemy driver prefix `postgresql+psycopg://`.
 3. Keep the generated `JWT_SECRET_KEY`; do not reuse the development secret.
 4. Set `CORS_ORIGINS` to the exact frontend origin(s), separated by commas.
-5. Deploy. The Docker startup command runs Alembic migrations before starting the API.
+5. Deploy. The service starts Uvicorn using the restricted runtime role. The existing Neon schema is already stamped at the baseline revision. Run future Alembic migrations separately using a trusted migration connection with DDL privileges; do not grant schema-owner privileges to the runtime role.
 6. Verify the Render health endpoint and `/docs`.
 
 The Neon runtime role is `task_management_api`, scoped to read/write access on the `task_management` database's `public` schema. Use that role for the Render connection rather than the database owner.
