@@ -1,7 +1,7 @@
 import enum
 import uuid
 
-from sqlalchemy import DateTime, Enum, ForeignKey, UniqueConstraint, func
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from task_manager.db.base import Base
@@ -16,6 +16,7 @@ class ProjectMembership(Base):
     __tablename__ = "project_memberships"
     __table_args__ = (
         UniqueConstraint("project_id", "user_id", name="uq_project_memberships_project_user"),
+        Index("ix_project_memberships_user_id", "user_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
