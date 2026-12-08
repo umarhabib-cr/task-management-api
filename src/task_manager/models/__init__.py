@@ -4,4 +4,4 @@ from task_manager.models.project_membership import ProjectMembership
 from task_manager.models.task import Task
 from task_manager.models.comment import Comment
 
-__all__ = ["User", "Project", "ProjectMembership", "Task", "Comment"]
+__all__ = ["Comment", "Project", "ProjectMembership", "Task", "User"]
