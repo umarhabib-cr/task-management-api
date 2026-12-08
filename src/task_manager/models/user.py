@@ -1,7 +1,7 @@
 import enum
 import uuid
 
-from sqlalchemy import Boolean, DateTime, Enum, Index, String, UniqueConstraint, func
+from sqlalchemy import text, Boolean, DateTime, Enum, Index, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from task_manager.db.base import Base
@@ -19,7 +19,7 @@ class User(Base):
         Index("ix_users_email", "email"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4, server_default=text('gen_random_uuid()'))
     email: Mapped[str] = mapped_column(String(), nullable=False)
     full_name: Mapped[str] = mapped_column(String(), nullable=False)
     hashed_password: Mapped[str] = mapped_column(String(), nullable=False)
