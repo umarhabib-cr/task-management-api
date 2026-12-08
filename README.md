@@ -32,7 +32,9 @@ A collaborative task and project management REST API built with **FastAPI**, **S
 
 ```bash
 cp .env.example .env
-docker compose up --build
+docker compose build
+docker compose run --rm api alembic upgrade head
+docker compose up
 ```
 
 The Compose file starts a local PostgreSQL database. Apply the schema once with `docker compose run --rm api alembic upgrade head`, then start the API with `docker compose up --build`.
