@@ -28,7 +28,10 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_settings(self):
         if self.environment.lower() == "production":
-            if len(self.jwt_secret_key) < 32 or self.jwt_secret_key == "development-only-change-me":
+            if len(self.jwt_secret_key) < 32 or self.jwt_secret_key in {
+                "development-only-change-me",
+                "local-development-secret-change-before-deploy-123456789",
+            }:
                 raise ValueError("Production requires a unique JWT_SECRET_KEY of at least 32 characters")
             if not self.database_url.startswith("postgresql"):
                 raise ValueError("Production requires a PostgreSQL DATABASE_URL")
