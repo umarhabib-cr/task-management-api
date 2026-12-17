@@ -1,6 +1,8 @@
 from task_manager.core.security import (
     create_access_token,
+    create_refresh_token,
     hash_password,
+    hash_refresh_token,
     verify_password,
 )
 
@@ -21,3 +23,12 @@ def test_access_token_contains_subject():
     payload = jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm])
     assert payload["sub"] == "user-123"
     assert "exp" in payload
+
+
+def test_refresh_tokens_are_random_and_hashed():
+    first = create_refresh_token()
+    second = create_refresh_token()
+    assert first != second
+    assert hash_refresh_token(first) != first
+    assert len(hash_refresh_token(first)) == 64
+    assert hash_refresh_token(first) == hash_refresh_token(first)

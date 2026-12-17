@@ -1,5 +1,14 @@
 from task_manager.db.base import Base
-from task_manager.models import Comment, Project, ProjectMembership, Task, User
+from task_manager.models import (
+    Comment,
+    Project,
+    ProjectActivity,
+    ProjectInvitation,
+    ProjectMembership,
+    RefreshToken,
+    Task,
+    User,
+)
 
 
 def test_all_expected_tables_are_registered():
@@ -9,6 +18,9 @@ def test_all_expected_tables_are_registered():
         "project_memberships",
         "tasks",
         "comments",
+        "refresh_tokens",
+        "project_invitations",
+        "project_activities",
     }
 
 
@@ -32,4 +44,13 @@ def test_expected_indexes_are_defined():
     } <= {index.name for index in Task.__table__.indexes}
     assert {"ix_comments_task_created_at"} <= {
         index.name for index in Comment.__table__.indexes
+    }
+    assert {"ix_refresh_tokens_user_id", "ix_refresh_tokens_expires_at"} <= {
+        index.name for index in RefreshToken.__table__.indexes
+    }
+    assert {"ix_project_invitations_project_email", "ix_project_invitations_expires_at"} <= {
+        index.name for index in ProjectInvitation.__table__.indexes
+    }
+    assert {"ix_project_activities_project_created", "ix_project_activities_actor"} <= {
+        index.name for index in ProjectActivity.__table__.indexes
     }

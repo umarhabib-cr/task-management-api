@@ -7,7 +7,7 @@ services:
     autoDeployTrigger: checksPass
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    healthCheckPath: /health
+    healthCheckPath: /health/ready
     envVars:
       - key: ENVIRONMENT
         value: production
@@ -20,4 +20,4 @@ services:
       - key: RATE_LIMIT_PER_MINUTE
         value: "120"
       - key: CORS_ORIGINS
-        value: "*"
+        sync: false

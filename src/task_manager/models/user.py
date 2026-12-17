@@ -35,3 +35,4 @@ class User(Base):
     memberships = relationship("ProjectMembership", back_populates="user", cascade="all, delete-orphan")
     created_tasks = relationship("Task", back_populates="creator", foreign_keys="Task.created_by")
     comments = relationship("Comment", back_populates="author")
+    refresh_tokens = relationship("RefreshToken", back_populates="user", cascade="all, delete-orphan")

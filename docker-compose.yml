@@ -1,28 +1,45 @@
 services:
   api:
     build: .
+    restart: unless-stopped
+    command: sh -c "alembic upgrade head && uvicorn task_manager.main:app --host 0.0.0.0 --port 8000"
     ports:
-      - "8000:8000"
-    env_file: .env
+      - "127.0.0.1:8000:8000"
     environment:
-      DATABASE_URL: postgresql+psycopg://task_manager:task_manager_local@db:5432/task_management
+      APP_NAME: ${APP_NAME:-Task Management API}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-task_manager}:${POSTGRES_PASSWORD:-task_manager_local}@db:5432/${POSTGRES_DB:-task_management}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local-development-secret-change-before-deploy-123456789}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)"]
+      interval: 20s
+      timeout: 3s
+      start_period: 25s
+      retries: 5
+
   db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: task_management
-      POSTGRES_USER: task_manager
-      POSTGRES_PASSWORD: task_manager_local
+      POSTGRES_DB: ${POSTGRES_DB:-task_management}
+      POSTGRES_USER: ${POSTGRES_USER:-task_manager}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-task_manager_local}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U task_manager -d task_management"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-task_manager} -d ${POSTGRES_DB:-task_management}"]
       interval: 5s
       timeout: 5s
       retries: 10
+
 volumes:
   postgres_data:

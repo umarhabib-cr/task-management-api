@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from task_manager.activity import record_project_activity
 from task_manager.api.deps import get_current_user
 from task_manager.db.session import get_db
 from task_manager.models import Project, ProjectMembership, User
@@ -57,6 +58,10 @@ def create_project(
             role=MembershipRole.owner,
         )
     )
+    record_project_activity(
+        db, project.id, user.id, "project.created", "Project", project.id,
+        {"name": project.name},
+    )
     db.commit()
     db.refresh(project)
     return project
@@ -102,8 +107,14 @@ def update_project(
     membership = get_project_access(db, project_id, user)
     require_project_owner(membership, user)
     project = db.get(Project, project_id)
-    for key, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    for key, value in changes.items():
         setattr(project, key, value)
+    if changes:
+        record_project_activity(
+            db, project_id, user.id, "project.updated", "Project", project_id,
+            {"fields": sorted(changes.keys())},
+        )
     db.commit()
     db.refresh(project)
     return project
@@ -152,6 +163,8 @@ def add_member(
 ):
     membership = get_project_access(db, project_id, user)
     require_project_owner(membership, user)
+    if payload.role == MembershipRole.owner:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Use the ownership-transfer endpoint to assign project ownership")
     target_user = db.get(User, payload.user_id)
     if not target_user or not target_user.is_active:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Active user not found")
@@ -169,9 +182,51 @@ def add_member(
         role=payload.role,
     )
     db.add(new_membership)
+    record_project_activity(
+        db, project_id, user.id, "project.member_added", "ProjectMembership",
+        details={"member_user_id": str(payload.user_id), "role": payload.role.value},
+    )
     db.commit()
     db.refresh(new_membership)
     return new_membership
+
+
+@router.post("/{project_id}/transfer-ownership", response_model=MembershipRead)
+def transfer_project_ownership(
+    project_id: uuid.UUID,
+    payload: MembershipCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    current_membership = get_project_access(db, project_id, user)
+    require_project_owner(current_membership, user)
+    target = db.scalar(
+        select(ProjectMembership).where(
+            ProjectMembership.project_id == project_id,
+            ProjectMembership.user_id == payload.user_id,
+        )
+    )
+    if not target:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "The new owner must already be a project member")
+    if target.user_id == user.id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already own this project")
+    current_owner = db.scalar(
+        select(ProjectMembership).where(
+            ProjectMembership.project_id == project_id,
+            ProjectMembership.role == MembershipRole.owner,
+        )
+    )
+    if current_owner is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The project owner record is missing")
+    current_owner.role = MembershipRole.member
+    target.role = MembershipRole.owner
+    record_project_activity(
+        db, project_id, user.id, "project.ownership_transferred", "ProjectMembership",
+        target.id, {"new_owner_user_id": str(target.user_id)},
+    )
+    db.commit()
+    db.refresh(target)
+    return target
 
 
 @router.delete("/{project_id}/members/{member_user_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -194,5 +249,9 @@ def remove_member(
     if target.role == MembershipRole.owner:
         raise HTTPException(status.HTTP_409_CONFLICT, "Transfer ownership before removing the owner")
     db.delete(target)
+    record_project_activity(
+        db, project_id, user.id, "project.member_removed", "ProjectMembership",
+        target.id, {"member_user_id": str(member_user_id)},
+    )
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

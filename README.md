@@ -1,153 +1,248 @@
 # Task Management API
 
-A collaborative task and project management REST API built with **FastAPI**, **SQLAlchemy 2**, and **PostgreSQL**.
+A collaborative project and task management REST API built with **FastAPI**, **SQLAlchemy 2**, and **PostgreSQL**. It supports accounts and roles, private projects, team membership and invitations, task workflows, comments, refresh-token sessions, project activity history, and reporting.
 
-## Features
+## Highlights
 
-- JWT authentication with Argon2 password hashing
-- Admin/member user roles
-- Project owner/member permissions and membership management
-- Project, task, and comment endpoints
-- Task status, priority, and assignee filters
-- Bounded offset pagination
-- Request rate limiting and configurable CORS
-- Alembic migrations
-- Docker / Docker Compose
-- OpenAPI / Swagger documentation
-- GitHub Actions lint and test workflow
-- Render deployment blueprint
+### Identity and security
+- JWT access tokens backed by Argon2 password hashing.
+- 30-minute access tokens and 30-day opaque refresh tokens.
+- Refresh-token rotation with hashed token persistence and replay detection.
+- Logout, logout-all, and password change with session revocation.
+- Admin user management with safeguards against disabling or demoting the final active administrator.
+- IP-based rate limiting, explicit CORS allowlists, security response headers, and production-disabled API documentation.
 
-## Stack
+### Project collaboration
+- Project create, read, update, and delete.
+- Project owner/member roles and administrator access.
+- Member add/remove and controlled ownership transfer.
+- Seven-day project invitations with single-use tokens.
+- Invitation tokens are stored as SHA-256 hashes and can only be accepted by an authenticated account matching the invited email address.
 
-- Python 3.12+
-- FastAPI + Pydantic
-- PostgreSQL 17 + SQLAlchemy 2 + psycopg 3
-- Alembic
-- PyJWT + pwdlib/Argon2
-- pytest + HTTPX + Ruff
+### Task workflows
+- Task create, read, update, and delete.
+- Statuses: todo, in_progress, and done.
+- Priorities: low, medium, high, and urgent.
+- Assignee membership validation and due dates.
+- Task comments with author/owner/admin deletion rules.
+- Bounded pagination and filters by status, priority, and assignee.
 
-## Run locally
+### Activity and reporting
+- Project-scoped activity history for project, task, comment, membership, and invitation actions.
+- Project summary with member count, task totals, open/completed/overdue counts, status/priority breakdowns, and member workload.
+- Liveness and database-readiness endpoints.
 
-### Option A: Docker Compose
+### Operations
+- PostgreSQL 17, SQLAlchemy 2, Alembic migrations, and Docker Compose.
+- Non-root Docker runtime and container health checks.
+- GitHub Actions for Ruff, pytest, PostgreSQL migration upgrade/downgrade, and Docker image build.
+- Render Blueprint for a hosted API deployment.
 
-```bash
+## Technology stack
+
+| Layer | Technology |
+|---|---|
+| Language | Python 3.12 |
+| API | FastAPI, Pydantic |
+| Database | PostgreSQL 17 |
+| ORM / migrations | SQLAlchemy 2, Alembic |
+| Authentication | PyJWT, Argon2 (pwdlib) |
+| Rate limiting | SlowAPI |
+| Tests | pytest, HTTPX |
+| Quality | Ruff |
+| Containers | Docker, Docker Compose |
+| CI | GitHub Actions |
+| Deployment template | Render |
+
+## Run locally with Docker
+
+### Requirements
+- Git.
+- Docker Desktop or Docker Engine with Docker Compose v2.
+
+Clone the repository:
+
+~~~bash
+git clone https://github.com/umarhabib-cr/task-management-api.git
+cd task-management-api
+~~~
+
+Copy the local environment file:
+
+**Windows PowerShell**
+~~~powershell
+Copy-Item .env.example .env
+notepad .env
+~~~
+
+**macOS / Linux**
+~~~bash
 cp .env.example .env
-docker compose build
-docker compose run --rm api alembic upgrade head
-docker compose up
-```
+nano .env
+~~~
 
-The Compose file starts a local PostgreSQL database. Apply the schema once with `docker compose run --rm api alembic upgrade head`, then start the API with `docker compose up --build`.
+Set a unique POSTGRES_PASSWORD and a random JWT_SECRET_KEY of at least 32 characters. Generate a key with:
 
-### Option B: Local Python
+~~~bash
+openssl rand -hex 32
+~~~
 
-Create and activate a virtual environment, then install the project:
+Start the stack:
 
-```bash
-python -m venv .venv
-# Windows PowerShell:
-.venv\Scripts\Activate.ps1
-# macOS/Linux:
-source .venv/bin/activate
+~~~bash
+docker compose up --build
+~~~
 
-pip install -e ".[dev]"
-cp .env.example .env
-```
-
-Make sure PostgreSQL is running and `DATABASE_URL` points to it. Then:
-
-```bash
-alembic upgrade head
-uvicorn task_manager.main:app --reload --app-dir src
-```
+The Compose API waits for PostgreSQL to become healthy, applies Alembic migrations, then starts Uvicorn. PostgreSQL and API ports are bound to localhost.
 
 - API: http://localhost:8000
-- Swagger: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
-- Health: http://localhost:8000/health
+- Swagger / OpenAPI (Development only): http://localhost:8000/docs
+- ReDoc (Development only): http://localhost:8000/redoc
+- Liveness: http://localhost:8000/health
+- Database readiness: http://localhost:8000/health/ready
 
-## Environment
+Stop the stack without deleting database data:
 
-| Variable | Purpose |
-|---|---|
-| `APP_NAME` | API title |
-| `ENVIRONMENT` | Set to `production` on Render |
-| `DATABASE_URL` | PostgreSQL URL using `postgresql+psycopg://` |
-| `JWT_SECRET_KEY` | Random secret; at least 32 characters in production |
-| `JWT_ALGORITHM` | JWT signing algorithm (default HS256) |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Access token lifetime |
-| `CORS_ORIGINS` | Comma-separated allowed browser origins; use your frontend origin in production |
-| `RATE_LIMIT_PER_MINUTE` | Default per-client request limit |
+~~~bash
+docker compose down
+~~~
 
-Never commit `.env` or production credentials. The production settings validator rejects the development JWT secret and non-PostgreSQL database URLs.
+docker compose down -v deletes the PostgreSQL data volume. Use it only when you intentionally want to reset local data.
+
+## Run locally with Python
+
+Requirements: Python 3.12+, PostgreSQL 17.
+
+~~~bash
+python -m venv .venv
+~~~
+
+**Windows PowerShell**
+~~~powershell
+.venv\Scripts\Activate.ps1
+Copy-Item .env.example .env
+pip install -e ".[dev]"
+alembic upgrade head
+uvicorn task_manager.main:app --reload --app-dir src
+~~~
+
+**macOS / Linux**
+~~~bash
+source .venv/bin/activate
+cp .env.example .env
+pip install -e ".[dev]"
+alembic upgrade head
+uvicorn task_manager.main:app --reload --app-dir src
+~~~
+
+Ensure DATABASE_URL points to the local PostgreSQL database and that the database user can apply migrations.
 
 ## Authentication
 
-1. Register with `POST /api/v1/auth/register`.
-2. Log in with `POST /api/v1/auth/login` using form fields `username` (your email) and `password`.
-3. Send the returned token in `Authorization: Bearer <access_token>`.
-4. Use `GET /api/v1/auth/me` to inspect the current account.
+1. Register with POST /api/v1/auth/register.
+2. Log in with POST /api/v1/auth/login using form fields username (email) and password.
+3. The response includes access_token, refresh_token, and expires_in.
+4. Send the access token in Authorization: Bearer ACCESS_TOKEN.
+5. Refresh the session with POST /api/v1/auth/refresh.
+6. Revoke the supplied refresh token with POST /api/v1/auth/logout, or all active refresh sessions with POST /api/v1/auth/logout-all.
+7. Change a password with POST /api/v1/auth/change-password; this revokes all active refresh sessions.
 
-New registrations always receive the `member` role. To bootstrap the first administrator, register that account and promote it once through the Neon SQL editor:
+Refresh tokens are returned only to the authenticating client and stored in the database as SHA-256 hashes. A rotated token cannot be reused; detected replay revokes the account's remaining refresh sessions. Access JWTs remain valid until their expiry and are not individually revocable.
 
-```sql
+New registrations receive the member role. To bootstrap the first administrator, register that account and promote it once through a trusted SQL session:
+
+~~~sql
 UPDATE users SET role = 'admin' WHERE email = 'your-admin-email@example.com';
-```
+~~~
 
-After that, administrators can list users and update roles through the admin endpoints.
+After bootstrap, administrators can manage roles and active account status through the admin endpoints. The API prevents deactivating or demoting the final active administrator.
+
+## Project invitations
+
+A project owner or administrator can create an invitation with POST /api/v1/projects/{project_id}/invitations. The response contains a one-time token and a seven-day expiry. Deliver the token to the invited person over a trusted channel. The invited person must register or sign in using the same email address and call POST /api/v1/projects/invitations/accept.
+
+The API does not yet send invitation emails or verify registration email addresses through an email provider. Treat the invitation token as a secret; it is shown only in the create-invitation response and is not returned by the invitation-list endpoint.
 
 ## API endpoints
 
+All versioned routes use /api/v1.
+
 | Method | Endpoint | Purpose |
 |---|---|---|
-| POST | `/api/v1/auth/register` | Register |
-| POST | `/api/v1/auth/login` | Get JWT |
-| GET | `/api/v1/auth/me` | Current user |
-| GET, POST | `/api/v1/projects` | List / create projects |
-| GET, PATCH, DELETE | `/api/v1/projects/{project_id}` | Read / update / delete project |
-| GET, POST | `/api/v1/projects/{project_id}/members` | List / add members |
-| DELETE | `/api/v1/projects/{project_id}/members/{user_id}` | Remove a member |
-| GET, POST | `/api/v1/projects/{project_id}/tasks` | List / create tasks |
-| GET, PATCH, DELETE | `/api/v1/projects/{project_id}/tasks/{task_id}` | Read / update / delete task |
-| GET, POST | `/api/v1/projects/{project_id}/tasks/{task_id}/comments` | List / add comments |
-| DELETE | `/api/v1/projects/{project_id}/tasks/{task_id}/comments/{comment_id}` | Delete comment |
-| GET | `/api/v1/admin/users` | Admin: list users |
-| PATCH | `/api/v1/admin/users/{user_id}/role` | Admin: change user role |
+| POST | /auth/register | Create an account |
+| POST | /auth/login | Password login; issue access and refresh tokens |
+| POST | /auth/refresh | Rotate a refresh token |
+| POST | /auth/logout | Revoke one refresh token |
+| POST | /auth/logout-all | Revoke all refresh tokens for the current user |
+| POST | /auth/change-password | Change password and revoke refresh sessions |
+| GET | /auth/me | Current account |
+| GET, PATCH | /admin/users | Admin list users / update role |
+| PATCH | /admin/users/{user_id}/status | Admin activate/deactivate user |
+| GET, POST | /projects | List / create projects |
+| GET, PATCH, DELETE | /projects/{project_id} | Read / update / delete project |
+| GET, POST | /projects/{project_id}/members | List / add project members |
+| DELETE | /projects/{project_id}/members/{user_id} | Remove a member |
+| POST | /projects/{project_id}/transfer-ownership | Transfer ownership to an existing member |
+| POST, GET | /projects/{project_id}/invitations | Create / list pending invitations |
+| DELETE | /projects/{project_id}/invitations/{invitation_id} | Revoke a pending invitation |
+| POST | /projects/invitations/accept | Accept an invitation as the invited account |
+| GET | /projects/{project_id}/summary | Project metrics and member workload |
+| GET | /projects/{project_id}/activity | Project activity history |
+| GET, POST | /projects/{project_id}/tasks | List / create tasks |
+| GET, PATCH, DELETE | /projects/{project_id}/tasks/{task_id} | Read / update / delete a task |
+| GET, POST | /projects/{project_id}/tasks/{task_id}/comments | List / add comments |
+| DELETE | /projects/{project_id}/tasks/{task_id}/comments/{comment_id} | Delete a comment |
+| GET | /health | Liveness check |
+| GET | /health/ready | Database readiness check |
 
-Task listing supports `status`, `priority`, `assigned_to`, `skip`, and `limit` query parameters. Pagination limits are capped at 100.
+Task listing accepts status, priority, assigned_to, skip, and limit. Pagination is capped at 100 records per request.
 
-## Authorization rules
-
-- Every project is created with the creator as its owner.
-- Project members can access that project's tasks and comments.
-- Only project owners and administrators can update/delete projects or manage memberships.
-- Only project owners and administrators can delete tasks.
-- Comment authors, project owners, and administrators can delete a comment.
-- Assignees must already be members of the project.
-- Administrators can access all projects and manage user roles.
+See docs/API_REFERENCE.md for request and response details.
 
 ## Database and migrations
 
-The initial Alembic revision is `0001_initial`. The existing Neon project was provisioned with the same five-table schema and marked at this baseline revision. Future schema changes should be made in new Alembic revisions and applied with `alembic upgrade head` from a trusted migration environment. The Render runtime role is deliberately restricted to DML and cannot alter the schema.
+- 0001_initial creates the existing five-table account/project/task schema.
+- 0002_sessions_collaboration_activity adds refresh-token records, project invitations, and project activity history.
+
+The Development Compose stack runs alembic upgrade head at API startup. For manual environments:
+
+~~~bash
+alembic upgrade head
+alembic current
+~~~
+
+For Render, run migrations separately with a trusted migration connection that has DDL privileges. Keep the runtime database role restricted to normal application DML.
+
+## Tests and quality checks
+
+~~~bash
+ruff check src tests migrations
+pytest
+~~~
+
+GitHub Actions additionally:
+- Runs the test suite against an isolated SQLite test database while connecting the readiness check to PostgreSQL.
+- Applies all Alembic migrations to PostgreSQL.
+- Downgrades to the previous revision and upgrades again.
+- Builds the Docker image.
 
 ## Deploy to Render
 
-A Render Blueprint is included in `render.yaml`.
+A Render Blueprint is included in render.yaml.
 
-1. Connect the GitHub repository to Render and create the service from the Blueprint.
-2. Set `DATABASE_URL` to the Neon connection string using the SQLAlchemy driver prefix `postgresql+psycopg://`.
-3. Keep the generated `JWT_SECRET_KEY`; do not reuse the development secret.
-4. Set `CORS_ORIGINS` to the exact frontend origin(s), separated by commas.
-5. Deploy. The service starts Uvicorn using the restricted runtime role. The existing Neon schema is already stamped at the baseline revision. Run future Alembic migrations separately using a trusted migration connection with DDL privileges; do not grant schema-owner privileges to the runtime role.
-6. Verify the Render health endpoint and `/docs`.
+1. Connect the repository to Render and create the service from the Blueprint.
+2. Set DATABASE_URL to a PostgreSQL connection URL using the postgresql+psycopg:// driver prefix.
+3. Keep the generated JWT_SECRET_KEY; do not use the development secret.
+4. Set CORS_ORIGINS to the exact HTTPS origin(s) of your trusted browser clients, comma-separated. Wildcard origins and HTTP origins are rejected in Production.
+5. Run alembic upgrade head from a trusted migration environment before directing traffic to a deployment with a new schema revision.
+6. Verify /health/ready. Swagger/OpenAPI endpoints are disabled in Production.
 
-The Neon runtime role is `task_management_api`, scoped to read/write access on the `task_management` database's `public` schema. Use that role for the Render connection rather than the database owner.
+Never commit .env or production credentials. The Render Blueprint is a deployment template; it does not configure a custom domain, DNS, external secret manager, database backups, or monitoring.
 
-## Tests and CI
+## Current boundaries
 
-```bash
-ruff check src tests
-pytest
-```
-
-GitHub Actions runs dependency installation, Ruff, and pytest on pushes and pull requests to `main`.
+- Email verification, password-reset email, and invitation email delivery are not configured; invitations use owner-delivered single-use tokens.
+- There is no frontend dashboard in this repository; it is a documented REST API.
+- Access JWTs cannot be revoked individually before expiry; refresh-token sessions can be revoked.
+- Audit/activity retention, scheduled notifications, attachments, and time tracking are not included.
+- Configure database backups, monitoring, secret rotation, TLS, and operational alerting for a public deployment.

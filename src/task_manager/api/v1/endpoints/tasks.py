@@ -4,9 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from task_manager.activity import record_project_activity
 from task_manager.api.deps import get_current_user
 from task_manager.db.session import get_db
 from task_manager.models import Comment, Project, ProjectMembership, Task, User
+from task_manager.models.task import TaskPriority, TaskStatus
 from task_manager.models.project_membership import MembershipRole
 from task_manager.schemas import CommentCreate, CommentRead, TaskCreate, TaskRead, TaskUpdate
 
@@ -33,9 +35,12 @@ def validate_assignee(
     if assigned_to is None:
         return
     membership = db.scalar(
-        select(ProjectMembership.id).where(
+        select(ProjectMembership.id)
+        .join(User, User.id == ProjectMembership.user_id)
+        .where(
             ProjectMembership.project_id == project_id,
             ProjectMembership.user_id == assigned_to,
+            User.is_active.is_(True),
         )
     )
     if not membership:
@@ -63,6 +68,11 @@ def create_task(
     validate_assignee(db, project_id, payload.assigned_to)
     task = Task(project_id=project_id, created_by=user.id, **payload.model_dump())
     db.add(task)
+    db.flush()
+    record_project_activity(
+        db, project_id, user.id, "task.created", "Task", task.id,
+        {"title": task.title, "status": task.status.value, "priority": task.priority.value},
+    )
     db.commit()
     db.refresh(task)
     return task
@@ -71,8 +81,8 @@ def create_task(
 @router.get("", response_model=list[TaskRead])
 def list_tasks(
     project_id: uuid.UUID,
-    task_status: str | None = Query(default=None, alias="status"),
-    priority: str | None = None,
+    task_status: TaskStatus | None = Query(default=None, alias="status"),
+    priority: TaskPriority | None = None,
     assigned_to: uuid.UUID | None = None,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
@@ -117,6 +127,11 @@ def update_task(
         validate_assignee(db, project_id, changes["assigned_to"])
     for key, value in changes.items():
         setattr(task, key, value)
+    if changes:
+        record_project_activity(
+            db, project_id, user.id, "task.updated", "Task", task.id,
+            {"fields": sorted(changes.keys())},
+        )
     db.commit()
     db.refresh(task)
     return task
@@ -136,6 +151,10 @@ def delete_task(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Project owner access required")
     task = get_task_or_404(db, project_id, task_id)
     db.delete(task)
+    record_project_activity(
+        db, project_id, user.id, "task.deleted", "Task", task_id,
+        {"title": task.title},
+    )
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -156,6 +175,11 @@ def add_comment(
     get_task_or_404(db, project_id, task_id)
     comment = Comment(task_id=task_id, user_id=user.id, content=payload.content)
     db.add(comment)
+    db.flush()
+    record_project_activity(
+        db, project_id, user.id, "task.comment_added", "Comment", comment.id,
+        {"task_id": str(task_id)},
+    )
     db.commit()
     db.refresh(comment)
     return comment
@@ -202,5 +226,9 @@ def delete_comment(
     if comment.user_id != user.id and user.role.value != "admin" and not is_owner:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "You cannot delete this comment")
     db.delete(comment)
+    record_project_activity(
+        db, project_id, user.id, "task.comment_deleted", "Comment", comment_id,
+        {"task_id": str(task_id)},
+    )
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

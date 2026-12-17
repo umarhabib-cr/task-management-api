@@ -11,7 +11,7 @@ from task_manager.models.project_membership import MembershipRole
 class UserCreate(BaseModel):
     email: EmailStr
     full_name: str = Field(min_length=2, max_length=120)
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(min_length=12, max_length=128)
 
 
 class UserRoleUpdate(BaseModel):
@@ -25,11 +25,80 @@ class UserRead(BaseModel):
     full_name: str
     role: UserRole
     created_at: datetime
+    is_active: bool
 
 
 class Token(BaseModel):
     access_token: str
+    refresh_token: str
     token_type: str = "bearer"
+    expires_in: int
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str = Field(min_length=20, max_length=200)
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
+
+
+class UserStatusUpdate(BaseModel):
+    is_active: bool
+
+
+class ProjectInvitationCreate(BaseModel):
+    email: EmailStr
+    role: MembershipRole = MembershipRole.member
+
+
+class ProjectInvitationRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    project_id: uuid.UUID
+    email: EmailStr
+    role: MembershipRole
+    created_at: datetime
+    expires_at: datetime
+    accepted_at: datetime | None
+
+
+class ProjectInvitationCreated(ProjectInvitationRead):
+    token: str = ""
+
+
+class ProjectInvitationAccept(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+
+
+class ProjectActivityRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    project_id: uuid.UUID
+    actor_user_id: uuid.UUID
+    action: str
+    entity_type: str
+    entity_id: uuid.UUID | None
+    details: dict | None
+    created_at: datetime
+
+
+class MemberWorkload(BaseModel):
+    user_id: uuid.UUID
+    task_count: int
+
+
+class ProjectSummary(BaseModel):
+    project_id: uuid.UUID
+    member_count: int
+    total_tasks: int
+    open_tasks: int
+    completed_tasks: int
+    overdue_tasks: int
+    status_counts: dict[str, int]
+    priority_counts: dict[str, int]
+    member_workload: list[MemberWorkload]
 
 
 class ProjectCreate(BaseModel):
