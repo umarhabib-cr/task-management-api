@@ -202,7 +202,7 @@ See docs/API_REFERENCE.md for request and response details.
 ## Database and migrations
 
 - 0001_initial creates the existing five-table account/project/task schema.
-- 0002_sessions_collaboration_activity adds refresh-token records, project invitations, and project activity history.
+- 0002_collab_sessions adds refresh-token records, project invitations, and project activity history.
 
 The Development Compose stack runs alembic upgrade head at API startup. For manual environments:
 

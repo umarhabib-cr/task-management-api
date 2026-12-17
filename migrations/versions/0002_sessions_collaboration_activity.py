@@ -1,13 +1,13 @@
 """Add refresh sessions, project invitations and activity history.
 
-Revision ID: 0002_sessions_collaboration_activity
+Revision ID: 0002_collab_sessions
 Revises: 0001_initial
 """
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-revision = "0002_sessions_collaboration_activity"
+revision = "0002_collab_sessions"
 down_revision = "0001_initial"
 branch_labels = None
 depends_on = None
